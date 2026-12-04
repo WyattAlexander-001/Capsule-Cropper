@@ -28,6 +28,7 @@ var width_input: SpinBox
 var height_input: SpinBox
 var status: Label
 var info: Label
+var loaded_file: Label
 var open_dialog: FileDialog
 var save_dialog: FileDialog
 var source_path := ""
@@ -51,6 +52,8 @@ var sidebar: VBoxContainer
 var editor_title: Label
 var page_scroll: ScrollContainer
 var preview_bg: ColorRect
+var preview_checkerboard: ImageTexture
+var preview_has_transparency := false
 var source_panel: VBoxContainer
 var title: Label
 var header: BoxContainer
@@ -134,17 +137,17 @@ func _build_ui() -> void:
 	var import_actions := HBoxContainer.new()
 	import_actions.add_theme_constant_override("separation", 8)
 	header.add_child(import_actions)
-	_add_button(import_actions, "Open image", _open, "Open an image (Ctrl+O)")
+	_add_button(import_actions, "Open Image", _open, "Open an image (Ctrl+O)")
 	_add_button(import_actions, "Paste", _paste, "Paste image pixels (Ctrl+V)")
 	var tabs := HBoxContainer.new()
 	tabs.add_theme_constant_override("separation", 8)
 	root.add_child(tabs)
 	editor_tab = Button.new()
-	editor_tab.text = "Crop editor"
+	editor_tab.text = "Crop Editor"
 	editor_tab.pressed.connect(_show_editor)
 	tabs.add_child(editor_tab)
 	guide_tab = Button.new()
-	guide_tab.text = "Capsule guide"
+	guide_tab.text = "Capsule Guide"
 	guide_tab.pressed.connect(_show_guide)
 	tabs.add_child(guide_tab)
 	body = BoxContainer.new()
@@ -173,10 +176,24 @@ func _build_ui() -> void:
 	editor.custom_minimum_size = Vector2(160, 160)
 	source_panel.add_child(editor)
 	editor.crop_changed.connect(_crop_changed)
+	editor.browse_requested.connect(_open)
+	var source_details := HBoxContainer.new()
+	source_details.add_theme_constant_override("separation", 12)
+	source_panel.add_child(source_details)
 	info = Label.new()
 	info.clip_text = true
-	info.text = "No image loaded"
-	source_panel.add_child(info)
+	info.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	info.size_flags_stretch_ratio = 2.0
+	info.text = "No Image Loaded"
+	source_details.add_child(info)
+	loaded_file = Label.new()
+	loaded_file.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	loaded_file.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	loaded_file.clip_text = true
+	loaded_file.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	loaded_file.hide()
+	source_details.add_child(loaded_file)
 	var sidebar_card := PanelContainer.new()
 	sidebar_card.add_theme_stylebox_override("panel", source_style.duplicate())
 	body.add_child(sidebar_card)
@@ -263,29 +280,45 @@ func _build_ui() -> void:
 	preview_bg.custom_minimum_size = Vector2(100, 170)
 	preview_bg.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	preview_bg.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var checker_tile := Image.create(20, 20, false, Image.FORMAT_RGB8)
+	checker_tile.fill(Color("bcbcbc"))
+	checker_tile.fill_rect(Rect2i(10, 0, 10, 10), Color("777777"))
+	checker_tile.fill_rect(Rect2i(0, 10, 10, 10), Color("777777"))
+	preview_checkerboard = ImageTexture.create_from_image(checker_tile)
+	preview_bg.draw.connect(_draw_preview_checkerboard)
 	sidebar.add_child(preview_bg)
 	preview = TextureRect.new()
 	preview.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	preview.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	preview.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT
+	preview.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	preview.resized.connect(preview_bg.queue_redraw)
 	preview.draw.connect(_draw_preview_outline)
 	preview_bg.add_child(preview)
 	export_button = Button.new()
-	export_button.text = "Export image…"
-	export_button.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	export_button.tooltip_text = "Choose an export path (Ctrl+S)"
+	export_button.text = "EXPORT"
+	export_button.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	export_button.tooltip_text = "Choose an export path (Enter or Ctrl+S)"
 	export_button.pressed.connect(_export_as)
 	export_button.add_theme_stylebox_override("normal", _style_box(Color("1a6c99")))
 	export_button.add_theme_stylebox_override("hover", _style_box(Color("2688b9")))
 	export_button.custom_minimum_size.y = 42
-	sidebar.add_child(export_button)
+	export_button.size_flags_vertical = Control.SIZE_SHRINK_END
+	var export_margin := MarginContainer.new()
+	export_margin.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	export_margin.add_theme_constant_override("margin_top", 8)
+	sidebar.add_child(export_margin)
+	export_margin.add_child(export_button)
 	guide = _build_guide()
 	guide.visible = false
 	root.add_child(guide)
 	_set_tab_style()
 	status = Label.new()
+	status.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	root.add_child(status)
+	var status_margin := MarginContainer.new()
+	status_margin.add_theme_constant_override("margin_right", 14)
+	root.add_child(status_margin)
+	status_margin.add_child(status)
 	open_dialog = FileDialog.new()
 	open_dialog.access = FileDialog.ACCESS_FILESYSTEM
 	open_dialog.file_mode = FileDialog.FILE_MODE_OPEN_FILE
@@ -394,7 +427,7 @@ func _guide_entry(parent: Node, name: String, dimensions: String, description: S
 		var illustration := TextureRect.new()
 		illustration.texture = example
 		illustration.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		illustration.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT
+		illustration.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		illustration.custom_minimum_size.y = minf(220.0, example.get_height() * 900.0 / example.get_width())
 		column.add_child(illustration)
 
@@ -560,7 +593,7 @@ func _crop_changed() -> void:
 	if editor.source == null:
 		return
 	var region: Rect2i = editor.crop_rect()
-	info.text = "Source %d × %d  ·  Fit entire image" % [editor.source.get_width(), editor.source.get_height()] if editor.fit_mode else "Source %d × %d  ·  Crop %d × %d  ·  Zoom %.2f×" % [editor.source.get_width(), editor.source.get_height(), region.size.x, region.size.y, editor.zoom]
+	info.text = "Source %d × %d  ·  Fits Entire Image" % [editor.source.get_width(), editor.source.get_height()] if editor.fit_mode else "Source %d × %d  ·  Crop %d × %d  ·  Zoom %.2f×" % [editor.source.get_width(), editor.source.get_height(), region.size.x, region.size.y, editor.zoom]
 	preview_timer.start()
 
 func _update_preview() -> void:
@@ -569,34 +602,46 @@ func _update_preview() -> void:
 	var target: Vector2 = Vector2(editor.output_size)
 	var factor: float = minf(1.0, 512.0 / maxf(target.x, target.y))
 	var image: Image = editor.make_crop(Vector2i(maxi(1, roundi(target.x * factor)), maxi(1, roundi(target.y * factor))))
+	preview_has_transparency = image.detect_alpha() != Image.ALPHA_NONE
 	preview.texture = ImageTexture.create_from_image(image)
+	preview_bg.queue_redraw()
+
+func _preview_bounds() -> Rect2:
+	var texture_size := preview.texture.get_size()
+	var scale_factor := minf(preview.size.x / texture_size.x, preview.size.y / texture_size.y)
+	var fitted_size := texture_size * scale_factor
+	return Rect2((preview.size - fitted_size) / 2.0, fitted_size)
+
+func _draw_preview_checkerboard() -> void:
+	if preview_has_transparency:
+		preview_bg.draw_texture_rect(preview_checkerboard, _preview_bounds(), true)
 
 func _draw_preview_outline() -> void:
 	if preview.texture == null or mode.selected != 1:
 		return
-	var texture_size := preview.texture.get_size()
-	var scale_factor := minf(preview.size.x / texture_size.x, preview.size.y / texture_size.y)
-	var bounds := Rect2(Vector2.ZERO, texture_size * scale_factor)
-	preview.draw_rect(bounds, Color("66c0f4"), false, -1.0)
+	preview.draw_rect(_preview_bounds(), Color("66c0f4"), false, -1.0)
 
 func _open() -> void:
 	open_dialog.popup_centered_ratio(0.75)
 
-func _load_path(path: String) -> void:
+func _load_path(path: String) -> bool:
 	var image := Image.new()
 	var error := image.load(path)
 	if error != OK or image.is_empty():
 		status.text = "Could not open image: %s (error %s)" % [path, error]
-		return
+		return false
 	source_path = path
 	editor.set_source(image)
-	status.text = "Loaded " + path.get_file()
+	loaded_file.text = "Loaded " + path.get_file()
+	loaded_file.tooltip_text = loaded_file.text
+	loaded_file.show()
+	status.text = ""
+	return true
 
 func _files_dropped(paths: PackedStringArray) -> void:
 	if not paths.is_empty():
-		_load_path(paths[0])
-		if paths.size() > 1:
-			status.text += " · Opened the first dropped file"
+		if _load_path(paths[0]) and paths.size() > 1:
+			status.text = "Opened the first dropped file"
 
 func _paste() -> void:
 	var image := DisplayServer.clipboard_get_image()
@@ -605,6 +650,7 @@ func _paste() -> void:
 		return
 	source_path = ""
 	editor.set_source(image)
+	loaded_file.hide()
 	status.text = "Image pasted from clipboard"
 
 func _reset() -> void:
@@ -654,6 +700,18 @@ func _save(path: String) -> void:
 	settings.set_value("export", "directory", path.get_base_dir())
 	settings.save("user://settings.cfg")
 	status.text = "Exported " + path
+
+func _input(event: InputEvent) -> void:
+	if not event is InputEventKey or not event.pressed or event.echo:
+		return
+	if event.keycode not in [KEY_ENTER, KEY_KP_ENTER] or event.get_modifiers_mask() != 0:
+		return
+	if editor.source == null or get_viewport().gui_get_focus_owner() is LineEdit:
+		return
+	if open_dialog.visible or save_dialog.visible or preset_dialog.visible:
+		return
+	get_viewport().set_input_as_handled()
+	_export_as()
 
 func _unhandled_key_input(event: InputEvent) -> void:
 	if not event is InputEventKey or not event.pressed or event.echo:
