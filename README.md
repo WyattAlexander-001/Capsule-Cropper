@@ -30,10 +30,10 @@ Open `project.godot` in the Godot 4.7 editor and press **F5** to run the project
 
 ## How to use
 
-1. Click the empty drop area or **Open image** to browse for an image. You can also drop an image onto the window or paste copied image pixels with **Ctrl+V**.
+1. Click the empty drop area or **Open Image** to browse for an image. You can also drop an image onto the window or paste copied image pixels with **Ctrl+V**.
 2. Choose a preset or enter the output width and height in pixels.
-3. Choose **Crop to fill**, **Fit with transparency**, or **Fit with blur**. In Crop mode, drag to frame the subject and scroll to zoom.
-4. Check the preview, choose an export format, then click **Export image…** or press **Enter** to open the save dialog. Use PNG or WebP if the output needs transparency.
+3. Choose **Crop to Fill**, **Fit with Transparency**, or **Fit with Blur**. In Crop mode, drag to frame the subject and scroll to zoom.
+4. Check the preview, choose an export format, then click **Export** or press **Enter** to open the save dialog. Use PNG or WebP if the output needs transparency.
 
 | Shortcut | Action |
 | --- | --- |

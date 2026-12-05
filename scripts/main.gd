@@ -129,7 +129,7 @@ func _build_ui() -> void:
 	app_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	branding.add_child(app_icon)
 	title = Label.new()
-	title.text = "CAPSULE CROPPER"
+	title.text = "Capsule Cropper"
 	title.add_theme_font_size_override("font_size", 22)
 	title.add_theme_color_override("font_color", Color("66c0f4"))
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -169,7 +169,7 @@ func _build_ui() -> void:
 	source_panel.add_theme_constant_override("separation", 10)
 	source_card.add_child(source_panel)
 	editor_title = Label.new()
-	editor_title.text = "SOURCE  /  Drag the crop to reposition · Scroll to zoom"
+	editor_title.text = "Source  /  Drag the crop to reposition · Scroll to zoom"
 	source_panel.add_child(editor_title)
 	editor = CropEditor.new()
 	editor.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -204,7 +204,7 @@ func _build_ui() -> void:
 	var settings_panel := VBoxContainer.new()
 	settings_panel.add_theme_constant_override("separation", 9)
 	sidebar.add_child(settings_panel)
-	_add_label(settings_panel, "OUTPUT SETTINGS", 17).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_add_label(settings_panel, "Output Settings", 17).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_add_label(settings_panel, "Preset", 13)
 	preset = OptionButton.new()
 	preset.fit_to_longest_item = false
@@ -217,15 +217,15 @@ func _build_ui() -> void:
 	height_input = _dimension_control(dimensions, "Height", 900)
 	var preset_actions := HBoxContainer.new()
 	settings_panel.add_child(preset_actions)
-	_add_button(preset_actions, "Save preset…", _save_preset_dialog, "Save the current dimensions as a custom preset")
-	_add_button(preset_actions, "Delete preset", _delete_preset, "Delete the selected custom preset")
+	_add_button(preset_actions, "Save Preset", _save_preset_dialog, "Save the current dimensions as a custom preset", true)
+	_add_button(preset_actions, "Delete Preset", _delete_preset, "Delete the selected custom preset", true)
 	var mode_row := HBoxContainer.new()
 	settings_panel.add_child(mode_row)
-	_add_label(mode_row, "Mode  ", 13)
+	_add_label(mode_row, "Mode", 13).size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	mode = OptionButton.new()
-	mode.add_item("Crop to fill")
-	mode.add_item("Fit with transparency")
-	mode.add_item("Fit with blur")
+	mode.add_item("Crop to Fill")
+	mode.add_item("Fit with Transparency")
+	mode.add_item("Fit with Blur")
 	mode.tooltip_text = "Crop fills the output. Fit preserves the entire image with transparent or blurred padding."
 	mode.item_selected.connect(_mode_selected)
 	mode_row.add_child(mode)
@@ -247,12 +247,12 @@ func _build_ui() -> void:
 	blur_row.add_child(blur_value)
 	var actions := HBoxContainer.new()
 	settings_panel.add_child(actions)
-	_add_button(actions, "Reset crop", _reset, "Reset crop position and zoom (R)")
-	_add_button(actions, "Rotate", _rotate, "Rotate the image 90° clockwise")
-	_add_button(actions, "Flip", _flip, "Flip the image horizontally")
+	_add_button(actions, "Reset Crop", _reset, "Reset crop position and zoom (R)", true)
+	_add_button(actions, "Rotate", _rotate, "Rotate the image 90° clockwise", true)
+	_add_button(actions, "Flip", _flip, "Flip the image horizontally", true)
 	var format_row := HBoxContainer.new()
 	settings_panel.add_child(format_row)
-	_add_label(format_row, "Export format  ", 13)
+	_add_label(format_row, "Export Format", 13).size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	export_format = OptionButton.new()
 	export_format.add_item("PNG")
 	export_format.add_item("JPEG")
@@ -260,6 +260,9 @@ func _build_ui() -> void:
 	export_format.tooltip_text = "Choose the default format for Export as. PNG is lossless."
 	export_format.item_selected.connect(_export_format_selected)
 	format_row.add_child(export_format)
+	var dropdown_width := maxf(mode.get_combined_minimum_size().x, export_format.get_combined_minimum_size().x)
+	mode.custom_minimum_size.x = dropdown_width
+	export_format.custom_minimum_size.x = dropdown_width
 	webp_lossy = CheckBox.new()
 	webp_lossy.text = "Lossy WebP"
 	webp_lossy.tooltip_text = "Use smaller lossy WebP files; turn off for lossless WebP."
@@ -267,14 +270,14 @@ func _build_ui() -> void:
 	settings_panel.add_child(webp_lossy)
 	var quality_row := HBoxContainer.new()
 	settings_panel.add_child(quality_row)
-	_add_label(quality_row, "JPEG / lossy WebP quality", 13)
+	_add_label(quality_row, "JPEG / Lossy WebP Quality", 13).size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	quality = SpinBox.new()
 	quality.min_value = 1
 	quality.max_value = 100
 	quality.value = 95
 	quality.tooltip_text = "Quality from 1 to 100 for JPEG and lossy WebP. PNG and lossless WebP do not use this setting."
 	quality_row.add_child(quality)
-	_add_label(sidebar, "LIVE PREVIEW", 17).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_add_label(sidebar, "Live Preview", 17).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	preview_bg = ColorRect.new()
 	preview_bg.color = Color("171a21")
 	preview_bg.custom_minimum_size = Vector2(100, 170)
@@ -295,7 +298,7 @@ func _build_ui() -> void:
 	preview.draw.connect(_draw_preview_outline)
 	preview_bg.add_child(preview)
 	export_button = Button.new()
-	export_button.text = "EXPORT"
+	export_button.text = "Export"
 	export_button.alignment = HORIZONTAL_ALIGNMENT_CENTER
 	export_button.tooltip_text = "Choose an export path (Enter or Ctrl+S)"
 	export_button.pressed.connect(_export_as)
@@ -322,19 +325,19 @@ func _build_ui() -> void:
 	open_dialog = FileDialog.new()
 	open_dialog.access = FileDialog.ACCESS_FILESYSTEM
 	open_dialog.file_mode = FileDialog.FILE_MODE_OPEN_FILE
-	open_dialog.title = "Open image"
+	open_dialog.title = "Open Image"
 	open_dialog.filters = PackedStringArray(["*.png, *.jpg, *.jpeg, *.webp, *.bmp; Images"])
 	open_dialog.file_selected.connect(_load_path)
 	add_child(open_dialog)
 	save_dialog = FileDialog.new()
 	save_dialog.access = FileDialog.ACCESS_FILESYSTEM
 	save_dialog.file_mode = FileDialog.FILE_MODE_SAVE_FILE
-	save_dialog.title = "Export crop"
+	save_dialog.title = "Export Crop"
 	save_dialog.filters = PackedStringArray(["*.png; PNG image", "*.jpg, *.jpeg; JPEG image", "*.webp; WebP image"])
 	save_dialog.file_selected.connect(_save)
 	add_child(save_dialog)
 	preset_dialog = ConfirmationDialog.new()
-	preset_dialog.title = "Save custom preset"
+	preset_dialog.title = "Save Custom Preset"
 	preset_name = LineEdit.new()
 	preset_name.placeholder_text = "Preset name"
 	preset_dialog.add_child(preset_name)
@@ -351,9 +354,9 @@ func _build_guide() -> VBoxContainer:
 	var content := VBoxContainer.new()
 	content.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	content.add_theme_constant_override("separation", 12)
-	_guide_heading(content, "CAPSULE GUIDE", 22)
+	_guide_heading(content, "Capsule Guide", 22)
 	_guide_text(content, "Match the artwork to where it appears in Steam. The examples below show each asset in context, alongside the dimensions to use when preparing your own artwork.")
-	_guide_heading(content, "STEAM LIBRARY", 17)
+	_guide_heading(content, "Steam Library", 17)
 	_guide_entry(content, "Cover (Library Capsule)", "600 × 900 px",
 		"The portrait cover identifies a game in the library.",
 		preload("res://images/capsule_aka_cover.png"))
@@ -366,22 +369,22 @@ func _build_guide() -> VBoxContainer:
 	_guide_entry(content, "Game Logo (Library Logo)", "1280 px wide and/or 720 px tall · Transparent PNG",
 		"The game logo sits on top of the hero background. Use the 1280 × 720 preset as a starting canvas, or set custom dimensions to suit the logo's proportions while meeting Steam's width or height requirement.",
 		preload("res://images/logo.png"))
-	_guide_heading(content, "STEAM ICONS", 17)
+	_guide_heading(content, "Steam Icons", 17)
 	_guide_entry(content, "Game Icon (Steam App Icon)", "184 × 184 px · JPEG",
 		"The game icon identifies a title in compact Steam views, including the library list shown here, chat favorites, and notifications.",
 		preload("res://images/icons.png"))
 	_guide_entry(content, "Desktop Icon (Steam Shortcut Icon)", "256 × 256 px or 512 × 512 px · PNG or ICO",
 		"The shortcut icon identifies the game on the desktop. Steam can generate a Windows ICO file from the PNG you upload.")
-	_guide_heading(content, "STEAM STORE", 17)
+	_guide_heading(content, "Steam Store", 17)
 	_guide_entry(content, "Header Capsule", "920 × 430 px", "Appears at the top of a game's store page and in some recommendations and browsing views.")
 	_guide_entry(content, "Main Capsule", "1232 × 706 px", "A large landscape image used in the main carousel at the top of the Steam store home page.")
 	_guide_entry(content, "Small Capsule", "462 × 174 px", "A compact landscape image used in store lists and search results. Make the game logo legible at a small size.")
 	_guide_entry(content, "Vertical Capsule", "748 × 896 px", "A portrait image that can appear in Steam sale and promotional pages.")
-	_guide_heading(content, "OTHER PRESETS", 17)
+	_guide_heading(content, "Other Presets", 17)
 	_guide_entry(content, "Profile Picture", "512 × 512 px", "A square image for an avatar or profile.")
 	_guide_entry(content, "Stream Deck Icon", "144 × 144 px", "A small square image for a Stream Deck key.")
 	_guide_entry(content, "1080p and 4K Wallpaper", "1920 × 1080 / 3840 × 2160 px", "Widescreen desktop backgrounds for 1080p and 4K displays.")
-	_guide_heading(content, "BEFORE YOU PUBLISH", 17)
+	_guide_heading(content, "Before You Publish", 17)
 	_guide_text(content, "These dimensions are convenient presets. Steam's requirements and artwork rules can change; consult Steamworks before submitting game artwork. Cropping alone cannot ensure an asset meets its requirements.")
 	for link_data in [["Steamworks: library assets", "https://partner.steamgames.com/doc/store/assets/libraryassets"], ["Steamworks: community and client icons", "https://partner.steamgames.com/doc/store/assets/community"], ["Steamworks: store assets", "https://partner.steamgames.com/doc/store/assets/standard"], ["Steamworks: artwork rules", "https://partner.steamgames.com/doc/store/assets/rules"]]:
 		var link := LinkButton.new()
@@ -457,13 +460,16 @@ func _update_layout() -> void:
 	sidebar.custom_minimum_size.x = 0 if compact else 320
 	editor.custom_minimum_size.y = 280 if compact else 160
 	preview_bg.custom_minimum_size.y = 200 if compact else clampf(size.y * 0.23, 150, 250)
-	editor_title.text = "SOURCE  /  Drag to position · Scroll to zoom" if not compact else "SOURCE  /  Drag to position"
+	editor_title.text = "Source  /  Drag to position · Scroll to zoom" if not compact else "Source  /  Drag to position"
 	title.add_theme_font_size_override("font_size", 18 if size.x < 650 else 22)
 
-func _add_button(parent: Node, label: String, callback: Callable, tooltip := "") -> void:
+func _add_button(parent: Node, label: String, callback: Callable, tooltip := "", expand := false) -> void:
 	var button := Button.new()
 	button.text = label
 	button.tooltip_text = tooltip
+	button.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	if expand:
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	button.pressed.connect(callback)
 	parent.add_child(button)
 
@@ -503,7 +509,7 @@ func _populate_presets() -> void:
 	preset.add_separator("Custom Presets")
 	preset_sizes.append(null)
 	custom_index = preset.item_count
-	preset.add_item("Custom dimensions")
+	preset.add_item("Custom Dimensions")
 	preset_sizes.append(null)
 	for preset_label in custom_presets:
 		var dimensions: Vector2i = custom_presets[preset_label]
