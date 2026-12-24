@@ -45,19 +45,19 @@ func reset_crop() -> void:
 func crop_rect() -> Rect2i:
 	if source == null or source.is_empty():
 		return Rect2i()
-	var size := Vector2(source.get_size())
+	var source_size := Vector2(source.get_size())
 	var aspect := float(output_size.x) / float(output_size.y)
-	var crop := size
-	if size.x / size.y > aspect:
-		crop.x = size.y * aspect
+	var crop := source_size
+	if source_size.x / source_size.y > aspect:
+		crop.x = source_size.y * aspect
 	else:
-		crop.y = size.x / aspect
+		crop.y = source_size.x / aspect
 	crop /= zoom
 	# Integer bounds are shared by the overlay, preview and export.
-	var width := clampi(roundi(crop.x), 1, int(size.x))
-	var height := clampi(roundi(crop.y), 1, int(size.y))
-	var x := clampi(roundi(center.x * size.x - width / 2.0), 0, int(size.x) - width)
-	var y := clampi(roundi(center.y * size.y - height / 2.0), 0, int(size.y) - height)
+	var width := clampi(roundi(crop.x), 1, int(source_size.x))
+	var height := clampi(roundi(crop.y), 1, int(source_size.y))
+	var x := clampi(roundi(center.x * source_size.x - width / 2.0), 0, int(source_size.x) - width)
+	var y := clampi(roundi(center.y * source_size.y - height / 2.0), 0, int(source_size.y) - height)
 	return Rect2i(x, y, width, height)
 
 func make_crop(target_size := Vector2i.ZERO) -> Image:
@@ -69,6 +69,7 @@ func make_crop(target_size := Vector2i.ZERO) -> Image:
 		var fitted := source.duplicate() as Image
 		fitted.resize(maxi(1, roundi(source.get_width() * scale_factor)), maxi(1, roundi(source.get_height() * scale_factor)), Image.INTERPOLATE_LANCZOS)
 		fitted.convert(Image.FORMAT_RGBA8)
+		var offset := Vector2i(Vector2(target - fitted.get_size()) / 2.0)
 		var canvas: Image
 		if blur_background:
 			# A centered fill of the source sits behind the complete image.
@@ -80,7 +81,7 @@ func make_crop(target_size := Vector2i.ZERO) -> Image:
 			else:
 				background_size.y = source_size.x / aspect
 			var region_size := Vector2i(maxi(1, roundi(background_size.x)), maxi(1, roundi(background_size.y)))
-			var region := Rect2i((source.get_size() - region_size) / 2, region_size)
+			var region := Rect2i(Vector2i(Vector2(source.get_size() - region_size) / 2.0), region_size)
 			canvas = source.get_region(region)
 			canvas.convert(Image.FORMAT_RGBA8)
 			# Use the same intermediate image for preview and export. A fixed
@@ -92,11 +93,11 @@ func make_crop(target_size := Vector2i.ZERO) -> Image:
 				var blur_size := Vector2i(maxi(1, roundi(output_size.x * intermediate_scale)), maxi(1, roundi(output_size.y * intermediate_scale)))
 				canvas.resize(blur_size.x, blur_size.y, Image.INTERPOLATE_LANCZOS)
 			canvas.resize(target.x, target.y, Image.INTERPOLATE_BILINEAR)
-			canvas.blend_rect(fitted, Rect2i(Vector2i.ZERO, fitted.get_size()), (target - fitted.get_size()) / 2)
+			canvas.blend_rect(fitted, Rect2i(Vector2i.ZERO, fitted.get_size()), offset)
 		else:
 			canvas = Image.create(target.x, target.y, false, Image.FORMAT_RGBA8)
 			canvas.fill(Color.TRANSPARENT)
-			canvas.blit_rect(fitted, Rect2i(Vector2i.ZERO, fitted.get_size()), (target - fitted.get_size()) / 2)
+			canvas.blit_rect(fitted, Rect2i(Vector2i.ZERO, fitted.get_size()), offset)
 		return canvas
 	var result := source.get_region(crop_rect())
 	result.resize(target.x, target.y, Image.INTERPOLATE_LANCZOS)

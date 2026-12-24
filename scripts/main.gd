@@ -417,7 +417,7 @@ func _guide_text(parent: Node, text: String) -> void:
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	parent.add_child(label)
 
-func _guide_entry(parent: Node, name: String, dimensions: String, description: String, example: Texture2D = null) -> void:
+func _guide_entry(parent: Node, entry_name: String, dimensions: String, description: String, example: Texture2D = null) -> void:
 	var card := PanelContainer.new()
 	var style := _style_box(Color("1b2838"))
 	style.content_margin_left = 16
@@ -429,7 +429,7 @@ func _guide_entry(parent: Node, name: String, dimensions: String, description: S
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 5)
 	card.add_child(column)
-	_guide_heading(column, name, 16)
+	_guide_heading(column, entry_name, 16)
 	var size_label := Label.new()
 	size_label.text = dimensions
 	size_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -469,7 +469,7 @@ func _update_layout() -> void:
 	body.add_theme_constant_override("separation", 14 if compact else 20)
 	sidebar.custom_minimum_size.x = 0 if compact else 320
 	editor.custom_minimum_size.y = 280 if compact else 160
-	preview_bg.custom_minimum_size.y = 200 if compact else clampf(size.y * 0.23, 150, 250)
+	preview_bg.custom_minimum_size.y = 200.0 if compact else clampf(size.y * 0.23, 150, 250)
 	editor_title.text = "Source  /  Drag to position · Scroll to zoom" if not compact else "Source  /  Drag to position"
 	title.add_theme_font_size_override("font_size", 18 if size.x < 650 else 22)
 
@@ -550,17 +550,17 @@ func _save_preset_dialog() -> void:
 	preset_name.grab_focus()
 
 func _save_preset() -> void:
-	var name := preset_name.text.strip_edges()
-	if name.is_empty():
+	var preset_key := preset_name.text.strip_edges()
+	if preset_key.is_empty():
 		status.text = "Enter a name for the preset."
 		return
-	custom_presets[name] = Vector2i(int(width_input.value), int(height_input.value))
+	custom_presets[preset_key] = Vector2i(int(width_input.value), int(height_input.value))
 	settings.set_value("presets", "custom", custom_presets)
 	settings.save("user://settings.cfg")
 	_populate_presets()
 	var names := custom_presets.keys()
-	preset.select(custom_index + 1 + names.find(name))
-	status.text = "Saved preset: " + name
+	preset.select(custom_index + 1 + names.find(preset_key))
+	status.text = "Saved preset: " + preset_key
 
 func _delete_preset() -> void:
 	var index := preset.selected - custom_index - 1
@@ -568,13 +568,13 @@ func _delete_preset() -> void:
 	if index < 0 or index >= names.size():
 		status.text = "Select a saved custom preset to delete it."
 		return
-	var name: String = names[index]
-	custom_presets.erase(name)
+	var preset_key: String = names[index]
+	custom_presets.erase(preset_key)
 	settings.set_value("presets", "custom", custom_presets)
 	settings.save("user://settings.cfg")
 	_populate_presets()
 	preset.select(custom_index)
-	status.text = "Deleted preset: " + name
+	status.text = "Deleted preset: " + preset_key
 
 func _mode_selected(index: int) -> void:
 	editor.fit_mode = index != 0
