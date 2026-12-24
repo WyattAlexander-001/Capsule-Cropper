@@ -1,6 +1,9 @@
 extends Control
 
 const CropEditor = preload("res://scripts/crop_editor.gd")
+const WebImageIO = preload("res://scripts/web_image_io.gd")
+var web_io: WebImageIO
+
 const PRESETS = [
 	["Steam · Personal Library", "", Vector2i.ZERO, ""],
 	["", "Library Capsule", Vector2i(600, 900), "Portrait cover in your Steam library."],
@@ -63,7 +66,7 @@ var editor_tab: Button
 var guide_tab: Button
 
 func _ready() -> void:
-	if settings.load("user://settings.cfg") != OK:
+	if settings.load("user://settings.cfg") != OK and not OS.has_feature("web"):
 		# Preserve settings created before the app was renamed.
 		var godot_dir := "godot" if OS.get_name() in ["Linux", "FreeBSD", "NetBSD", "OpenBSD", "BSD"] else "Godot"
 		var old_settings := OS.get_data_dir().path_join(godot_dir).path_join("app_userdata").path_join("Capsule Forge").path_join("settings.cfg")
@@ -71,7 +74,14 @@ func _ready() -> void:
 			settings.save("user://settings.cfg")
 	custom_presets = settings.get_value("presets", "custom", {})
 	_build_ui()
-	DisplayServer.set_icon((load("res://images/app_icon_rounded.png") as Texture2D).get_image())
+	if OS.has_feature("web"):
+		web_io = WebImageIO.new()
+		web_io.loaded.connect(_accept_image)
+		web_io.failed.connect(func(message: String): status.text = message)
+		web_io.start()
+		export_button.tooltip_text = "Download the crop (Enter)"
+	else:
+		DisplayServer.set_icon((load("res://images/app_icon_rounded.png") as Texture2D).get_image())
 	resized.connect(_update_layout)
 	_update_layout()
 	get_window().files_dropped.connect(_files_dropped)
@@ -627,7 +637,14 @@ func _draw_preview_outline() -> void:
 		return
 	preview.draw_rect(_preview_bounds(), Color("66c0f4"), false, -1.0)
 
+func _exit_tree() -> void:
+	if web_io:
+		web_io.stop()
+
 func _open() -> void:
+	if web_io:
+		web_io.request(false)
+		return
 	open_dialog.popup_centered_ratio(0.75)
 
 func _load_path(path: String) -> bool:
@@ -636,13 +653,16 @@ func _load_path(path: String) -> bool:
 	if error != OK or image.is_empty():
 		status.text = "Could not open image: %s (error %s)" % [path, error]
 		return false
+	_accept_image(image, path)
+	return true
+
+func _accept_image(image: Image, path: String) -> void:
 	source_path = path
 	editor.set_source(image)
 	loaded_file.text = "Loaded " + path.get_file()
 	loaded_file.tooltip_text = loaded_file.text
 	loaded_file.show()
 	status.text = ""
-	return true
 
 func _files_dropped(paths: PackedStringArray) -> void:
 	if not paths.is_empty():
@@ -650,6 +670,9 @@ func _files_dropped(paths: PackedStringArray) -> void:
 			status.text = "Opened the first dropped file"
 
 func _paste() -> void:
+	if web_io:
+		web_io.request(true)
+		return
 	var image := DisplayServer.clipboard_get_image()
 	if image == null or image.is_empty():
 		status.text = "No clipboard image found. Copy image pixels, or open the file instead."
@@ -670,15 +693,22 @@ func _export_as() -> void:
 	if editor.source == null:
 		status.text = "Open or paste an image first."
 		return
-	var directory: String = settings.get_value("export", "directory", "")
-	if not directory.is_empty() and DirAccess.dir_exists_absolute(directory):
-		save_dialog.current_dir = directory
 	var basename := source_path.get_file().get_basename() if not source_path.is_empty() else "clipboard"
 	var extensions := ["png", "jpg", "webp"]
 	var filters := ["*.png; PNG image", "*.jpg, *.jpeg; JPEG image", "*.webp; WebP image"]
 	var selected_format := export_format.selected
+	var filename := "%s_%dx%d.%s" % [basename, int(width_input.value), int(height_input.value), extensions[selected_format]]
+	if web_io:
+		if web_io.download(editor.make_crop(), filename, webp_lossy.button_pressed, quality.value / 100.0):
+			status.text = "Download requested: " + filename
+		else:
+			status.text = "Could not encode the crop."
+		return
+	var directory: String = settings.get_value("export", "directory", "")
+	if not directory.is_empty() and DirAccess.dir_exists_absolute(directory):
+		save_dialog.current_dir = directory
 	save_dialog.filters = PackedStringArray([filters[selected_format]])
-	save_dialog.current_file = "%s_%dx%d.%s" % [basename, int(width_input.value), int(height_input.value), extensions[selected_format]]
+	save_dialog.current_file = filename
 	save_dialog.popup_centered_ratio(0.75)
 
 func _save(path: String) -> void:
@@ -725,7 +755,9 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	if event.ctrl_pressed or event.meta_pressed:
 		match event.keycode:
 			KEY_O: _open()
-			KEY_V: _paste()
+			KEY_V:
+				if not web_io: # Browser paste events provide the image directly.
+					_paste()
 			KEY_S: _export_as()
 	elif event.keycode == KEY_R:
 		_reset()
