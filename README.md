@@ -1,5 +1,7 @@
 # Capsule Cropper
 
+[Web Demo on itch.io](https://wyattalexander-001.itch.io/capsule-cropper)
+
 Capsule Cropper is a desktop and browser tool for preparing Steam artwork and other images at exact pixel dimensions. It runs locally and keeps your images on your computer.
 
 ![Capsule Cropper editor showing the source image, crop controls, and live output preview](readme_imgs/demo_of_program.png)
